@@ -3,7 +3,7 @@ metadata.format.version = "1.1"
 [versions]
 
 velocity = "4.3.0"
-velocityCtd = "4.3.0"
+velocityCtd = "4.3.2-SNAPSHOT"
 asm = "9.7"
 shadow = "9.4.1"
 spotless = "7.2.1"
