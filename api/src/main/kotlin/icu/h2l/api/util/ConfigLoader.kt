@@ -21,12 +21,14 @@
 
 package icu.h2l.api.util
 
+import icu.h2l.api.config.HZLConfigRegistry
 import icu.h2l.api.log.warn
 import org.spongepowered.configurate.CommentedConfigurationNode
 import org.spongepowered.configurate.ConfigurationNode
 import org.spongepowered.configurate.ConfigurationOptions
 import org.spongepowered.configurate.hocon.HoconConfigurationLoader
 import org.spongepowered.configurate.kotlin.dataClassFieldDiscoverer
+import org.spongepowered.configurate.objectmapping.ConfigSerializable
 import org.spongepowered.configurate.objectmapping.ObjectMapper
 import java.nio.file.Files
 import java.nio.file.Path
@@ -94,6 +96,10 @@ object ConfigLoader {
         val finalConfig = postLoadHook?.invoke(targetNode, loaded, firstCreation) ?: loaded
         val shouldSave = forceSaveHook(targetNode, firstCreation)
 
+        // 记录已加载的配置文件，使 /hzl config regenerate 能覆盖所有配置文件，
+        // 而不仅是那些显式注册到 HZLConfigRegistry 的访问器。
+        registerForRegeneration(dataDirectory, fileName, nodePath, finalConfig)
+
         if (shouldSave) {
             targetNode.set(finalConfig)
             val commentedNode = node as? CommentedConfigurationNode
@@ -105,6 +111,25 @@ object ConfigLoader {
             loader.save(node)
         }
         return finalConfig
+    }
+
+    /**
+     * 记录已加载的配置文件，供 [HZLConfigRegistry.regenerateAll] 统一修复。
+     *
+     * 只登记带 [ConfigSerializable] 注解的配置对象，避免把消息文件等内部占位加载
+     * 误当作可再生的配置。
+     */
+    @PublishedApi
+    internal fun registerForRegeneration(
+        dataDirectory: Path,
+        fileName: String,
+        nodePath: Array<String>,
+        defaults: Any,
+    ) {
+        if (!defaults.javaClass.isAnnotationPresent(ConfigSerializable::class.java)) {
+            return
+        }
+        HZLConfigRegistry.registerFile(dataDirectory, fileName, nodePath, defaults)
     }
 
     /**

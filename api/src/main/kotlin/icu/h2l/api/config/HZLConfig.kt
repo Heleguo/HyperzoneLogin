@@ -107,22 +107,7 @@ abstract class HZLConfig<T : Any>(
      * 用于修复旧配置文件与当前代码 schema 不一致（缺失/多余字段）的问题。
      */
     fun regenerate() {
-        val path = dataDirectory.resolve(fileName)
-        val loader = ConfigLoader.buildLoader(path)
-        val oldNode = loader.load()
-
-        // 以默认对象为骨架生成新树（含全部默认值与注释），再把旧值合并回去。
-        val newNode = loader.createNode()
-        newNode.set(defaultProvider())
-        mergeOldValues(newNode, oldNode)
-
-        (newNode as? CommentedConfigurationNode)?.let { commented ->
-            ConfigCommentTranslatorProvider.getOrNull()?.let { translator ->
-                ConfigLoader.translateNodeComments(commented, translator)
-            }
-        }
-
-        loader.save(newNode)
+        ConfigRegenerator.regenerate(dataDirectory.resolve(fileName), emptyList(), defaultProvider())
         reload()
     }
 
@@ -154,20 +139,6 @@ abstract class HZLConfig<T : Any>(
         if (node.isMap) {
             node.childrenMap().forEach { (key, child) ->
                 collectComments(child, path + key.toString(), result)
-            }
-        }
-    }
-
-    /** 把旧节点的值合并进目标节点：仍存在的键保留旧值，多余键跳过（目标树已含缺失键的默认值）。 */
-    private fun mergeOldValues(target: ConfigurationNode, old: ConfigurationNode) {
-        if (!target.isMap || !old.isMap) return
-        old.childrenMap().forEach { (key, oldChild) ->
-            val targetChild = target.node(key.toString())
-            if (targetChild.virtual()) return@forEach
-            if (oldChild.isMap && targetChild.isMap) {
-                mergeOldValues(targetChild, oldChild)
-            } else {
-                oldChild.raw()?.let { targetChild.set(it) }
             }
         }
     }

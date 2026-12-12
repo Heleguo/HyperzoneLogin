@@ -152,4 +152,31 @@ class HZLConfigTest {
         val fileText = Files.readString(tempDir.resolve("test.conf"))
         assertFalse(fileText.contains("obsolete"), "多余键应被移除")
     }
+
+    @Test
+    fun `regenerateAll repairs every config loaded through ConfigLoader`() {
+        // 该配置只通过 ConfigLoader 加载，未注册为 HZLConfig，也必须能被批量再生修复。
+        val file = tempDir.resolve("auto.conf")
+        Files.writeString(
+            file,
+            """
+            foo="old-foo"
+            obsolete="remove-me"
+            """.trimIndent(),
+            StandardCharsets.UTF_8,
+        )
+
+        ConfigLoader.loadConfig<TestConfig>(
+            dataDirectory = tempDir,
+            fileName = "auto.conf",
+            defaultProvider = { TestConfig() },
+        )
+
+        HZLConfigRegistry.regenerateAll()
+
+        val node = ConfigLoader.buildLoader(file).load()
+        assertEquals("old-foo", node.node("foo").getString())
+        assertEquals(true, node.node("bar").getBoolean())
+        assertTrue(node.node("obsolete").virtual(), "多余键应被移除")
+    }
 }
